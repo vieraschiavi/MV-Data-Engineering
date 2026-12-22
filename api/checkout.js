@@ -70,7 +70,9 @@ module.exports = async function handler(req, res) {
       currency_id: MONEDA,
       description: item.recurrente ? "Suscripción mensual" : "Licencia perpetua",
     }],
-    metadata: { plan, lang, usd: item.usd, moneda: MONEDA, tasa: TASA_UYU },
+    // `producto`: la cuenta de MercadoPago es una sola para todos los productos
+    // MV y repiten nombre de plan; sin esto un pago de acá valía licencia en otro.
+    metadata: { producto: "mvde", plan, lang, usd: item.usd, moneda: MONEDA, tasa: TASA_UYU },
     back_urls: {
       success: `${base}/gracias.html?plan=${plan}&lang=${lang}`,
       pending: `${base}/gracias.html?plan=${plan}&lang=${lang}&estado=pendiente`,

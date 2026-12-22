@@ -9,12 +9,24 @@ from pathlib import Path
 import duckdb
 import pandas as pd
 
+from . import confidencial
+
 _ESCRITURA = re.compile(r"^\s*(insert|update|delete|drop|alter|create|truncate|merge|exec|grant)\b", re.I)
+
+
+def _config() -> dict:
+    """En modo confidencial DuckDB no sale de la base que abrió.
+
+    Sin esto un SELECT —escrito en la pestaña de IA, propuesto por la IA o de una
+    vista del YAML— con `read_csv('https://…')` o `read_text('/run/…')` saca datos
+    de la red o lee las claves montadas: es SQL, no pasa por `fuentes._ruta`.
+    Se fija al abrir porque así no se puede volver a encender desde una consulta."""
+    return {"enable_external_access": "false"} if confidencial.activo() else {}
 
 
 def cargar(gold: dict[str, pd.DataFrame], ruta: Path, vistas: dict[str, str] | None = None) -> dict:
     ruta.parent.mkdir(parents=True, exist_ok=True)
-    con = duckdb.connect(str(ruta))
+    con = duckdb.connect(str(ruta), config=_config())
     conteos, ok_vistas, err_vistas = {}, [], {}
     try:
         con.execute("CREATE SCHEMA IF NOT EXISTS gold")
@@ -38,7 +50,7 @@ def cargar(gold: dict[str, pd.DataFrame], ruta: Path, vistas: dict[str, str] | N
 def consultar(ruta: Path, sql: str) -> pd.DataFrame:
     if _ESCRITURA.match(sql):
         raise ValueError("sólo lectura")
-    con = duckdb.connect(str(ruta), read_only=True)
+    con = duckdb.connect(str(ruta), read_only=True, config=_config())
     try:
         return con.execute(sql).df()
     finally:

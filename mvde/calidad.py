@@ -15,6 +15,8 @@ from dataclasses import asdict, dataclass
 
 import pandas as pd
 
+from .expresiones import exigir_formula
+
 DIMENSIONES = ["completitud", "unicidad", "validez", "consistencia", "exactitud", "oportunidad"]
 
 
@@ -87,7 +89,7 @@ def evaluar_regla(r: dict, tablas: dict[str, pd.DataFrame]) -> Resultado:
         return Resultado(paso=dias <= r.get("dias", 1), detalle=f"último dato hace {dias} días (tope {r.get('dias', 1)})", **base)
     if tipo == "expresion":
         try:
-            ok = df.eval(r["expresion"], engine="python")
+            ok = df.eval(exigir_formula(r["expresion"]), engine="python")
             fuera = int((~ok.astype(bool)).sum())
             return Resultado(paso=fuera == 0, detalle=f"{fuera} filas no cumplen «{r['expresion']}»", **base)
         except Exception as exc:  # noqa: BLE001 - la expresión es del usuario

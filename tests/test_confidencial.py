@@ -147,3 +147,43 @@ def test_el_manifiesto_de_una_corrida_lleva_el_modo(modo_on, tmp_path):
     assert man["confidencial"]["activo"] is True
     resumen = (p.dirs["entrega"] / "RESUMEN.md").read_text(encoding="utf-8")
     assert "Modo confidencial ACTIVO" in resumen
+
+
+# ── DuckDB: el SQL también es un camino de salida ─────────────────────────
+@pytest.fixture
+def base_duckdb(tmp_path):
+    import duckdb
+    ruta = tmp_path / "x.duckdb"
+    con = duckdb.connect(str(ruta))
+    con.execute("CREATE TABLE t AS SELECT 1 AS a")
+    con.close()
+    (tmp_path / "usuarios.txt").write_text("hash-de-otro", encoding="utf-8")
+    return ruta
+
+
+def test_una_consulta_no_lee_archivos_ni_urls_con_el_modo_activo(modo_on, base_duckdb):
+    """Un SELECT con read_text/read_csv no pasa por `_ruta`: es SQL. Leía las
+    claves montadas en el contenedor y salía a internet con el modo encendido."""
+    import duckdb
+
+    from mvde import almacen
+    ajeno = base_duckdb.parent / "usuarios.txt"
+    for sql in (f"SELECT * FROM read_text('{ajeno}')", "SELECT * FROM read_csv('https://ejemplo.invalid/x.csv')"):
+        with pytest.raises(duckdb.PermissionException):
+            almacen.consultar(base_duckdb, sql)
+        with pytest.raises(duckdb.PermissionException):
+            fuentes._leer_duckdb(str(base_duckdb), {"nombre": "x", "consulta": sql})
+    assert almacen.consultar(base_duckdb, "SELECT a FROM t").iloc[0, 0] == 1
+
+
+def test_sin_el_modo_duckdb_lee_archivos_como_siempre(modo_off, base_duckdb):
+    from mvde import almacen
+    ajeno = base_duckdb.parent / "usuarios.txt"
+    assert len(almacen.consultar(base_duckdb, f"SELECT * FROM read_text('{ajeno}')")) == 1
+
+
+def test_la_imagen_no_lleva_los_usuarios_ni_los_datos_del_cliente():
+    """El compose se levanta desde esta carpeta y el Dockerfile hace `COPY . .`:
+    lo que no esté acá queda horneado en una capa de la imagen."""
+    reglas = {ln.strip() for ln in (RAIZ / ".dockerignore").read_text(encoding="utf-8").splitlines()}
+    assert {"secretos/", "datos/", ".env"} <= reglas

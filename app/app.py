@@ -25,6 +25,7 @@ if str(RAIZ) not in sys.path:
     sys.path.insert(0, str(RAIZ))
 
 from mvde import APP_NAME, BRAND, ETAPAS, __version__, auth, automatizacion, demos, frescura, ia, justificacion, proyecto, relevamiento, reuniones, salud, transformaciones  # noqa: E402
+from mvde.fuentes import nombre_subido  # noqa: E402
 from mvde.i18n import DEFAULT_LANG, LANG_NAMES, LANGS, t  # noqa: E402
 from mvde.orquestador import Pipeline  # noqa: E402
 
@@ -147,7 +148,7 @@ with st.sidebar:
             carpeta = _dir_trabajo() / "subido"
             carpeta.mkdir(exist_ok=True)
             for f in datos or []:
-                (carpeta / f.name).write_bytes(f.getvalue())
+                (carpeta / nombre_subido(f.name)).write_bytes(f.getvalue())
             ruta = carpeta / "proyecto.yaml"
             ruta.write_bytes(up.getvalue())
             try:
@@ -161,7 +162,7 @@ with st.sidebar:
         if archivo is not None and st.button(t("project_new", lang), key="new_btn"):
             carpeta = _dir_trabajo() / "nuevo"
             carpeta.mkdir(exist_ok=True)
-            p = carpeta / archivo.name
+            p = carpeta / nombre_subido(archivo.name)
             p.write_bytes(archivo.getvalue())
             tipo = {"csv": "csv", "xlsx": "excel", "parquet": "parquet"}[p.suffix.lstrip(".").lower()]
             df = pd.read_csv(p, sep=None, engine="python") if tipo == "csv" else pd.read_excel(p) if tipo == "excel" else pd.read_parquet(p)
@@ -640,11 +641,11 @@ with tab_src:
             spec = dict(p.spec)
             nombres = {f["nombre"] for f in spec["fuentes"]}
             for f in subidos:
-                (base / f.name).write_bytes(f.getvalue())
+                (base / nombre_subido(f.name)).write_bytes(f.getvalue())
                 tipo = {"csv": "csv", "txt": "csv", "xlsx": "excel", "parquet": "parquet", "json": "json"}[f.name.rsplit(".", 1)[-1].lower()]
                 nombre = Path(f.name).stem.lower().replace(" ", "_")
                 if nombre not in nombres:
-                    spec["fuentes"].append({"nombre": nombre, "tipo": tipo, "ruta": f.name})
+                    spec["fuentes"].append({"nombre": nombre, "tipo": tipo, "ruta": nombre_subido(f.name)})
                     spec.setdefault("silver", {})[nombre] = {"tipos": "auto"}
             _guardar_spec(spec)
             st.rerun()
