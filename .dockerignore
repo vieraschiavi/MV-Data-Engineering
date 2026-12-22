@@ -6,6 +6,13 @@ __pycache__/
 .git/
 .github/
 salidas/
+# Lo del cliente no viaja en la imagen. El compose se levanta desde esta misma
+# carpeta, donde están los usuarios y sus datos: con `COPY . .` quedaban
+# horneados en una capa, y se iban con cualquier copia de la imagen.
+secretos/
+datos/
+.env
+.env.*
 demo_mvde/
 *.duckdb
 *.parquet

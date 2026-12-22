@@ -12,6 +12,8 @@ import re
 import numpy as np
 import pandas as pd
 
+from .expresiones import evaluar, exigir_formula
+
 _RE_NUM = re.compile(r"^-?\$?\s?\d{1,3}([.,]\d{3})*([.,]\d+)?$|^-?\d+([.,]\d+)?$")
 
 
@@ -125,7 +127,7 @@ def transformar(nombre: str, df: pd.DataFrame, cfg: dict | None) -> tuple[pd.Dat
             out[col] = pd.to_datetime(out[col], errors="coerce")
     if cfg.get("filtrar"):
         antes = len(out)
-        out = out.query(cfg["filtrar"], engine="python")
+        out = out.query(exigir_formula(cfg["filtrar"], f"{nombre}.filtrar"), engine="python")
         notas.append(f"filtro «{cfg['filtrar']}»: {antes - len(out)} filas fuera")
     if cfg.get("deduplicar"):
         antes = len(out)
@@ -141,10 +143,11 @@ def transformar(nombre: str, df: pd.DataFrame, cfg: dict | None) -> tuple[pd.Dat
             if col in out.columns and not pd.api.types.is_datetime64_any_dtype(out[col]):
                 out[col] = pd.to_datetime(out[col], errors="coerce")
     for col, expr in (cfg.get("derivar") or {}).items():
+        exigir_formula(expr, f"{nombre}.{col}")
         try:
             out[col] = out.eval(expr, engine="python")
         except Exception:
-            out[col] = eval(expr, {"np": np, "pd": pd}, {"df": out})  # noqa: S307 - expresión del propio YAML
+            out[col] = evaluar(expr, out)
         notas.append(f"derivada {col}")
     if cfg.get("quitar"):
         out = out.drop(columns=[c for c in cfg["quitar"] if c in out.columns])

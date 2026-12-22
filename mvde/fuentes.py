@@ -141,6 +141,18 @@ def _sin_credencial(url: str) -> str:
     return re.sub(r"://([^:/@]+):[^@]*@", r"://\1:***@", url or "")
 
 
+def nombre_subido(nombre: str) -> str:
+    """El nombre de un archivo subido, sin carpeta.
+
+    Lo manda el navegador y Streamlit lo pasa tal cual: con `../../x.csv` o una
+    ruta absoluta se escribía fuera de la carpeta del proyecto, encima de los
+    datos de otro usuario del mismo servidor."""
+    limpio = str(nombre).replace("\\", "/").rsplit("/", 1)[-1].strip()
+    if limpio in ("", ".", ".."):
+        raise FuenteError("el archivo subido no tiene un nombre válido")
+    return limpio
+
+
 def _ruta(fuente: dict, base: str) -> str:
     ruta = str(fuente.get("ruta", ""))
     if not ruta:
@@ -334,7 +346,9 @@ def _leer_duckdb(ruta: str, fuente: dict) -> pd.DataFrame:
     import duckdb
     consulta = fuente.get("consulta") or f'SELECT * FROM {fuente.get("tabla", fuente["nombre"])}'
     exigir_solo_lectura(consulta, fuente["nombre"])
-    con = duckdb.connect(ruta, read_only=True)
+    # El mismo borde que el almacén: un SELECT puede leer una URL o un archivo ajeno.
+    from .almacen import _config
+    con = duckdb.connect(ruta, read_only=True, config=_config())
     try:
         return con.execute(consulta).df()
     finally:
